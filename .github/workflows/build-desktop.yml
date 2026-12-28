@@ -36,18 +36,20 @@ jobs:
           flutter pub get
           flutter build windows --release
 
-      - name: Package
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer
         shell: pwsh
         run: |
-          $src = "build\windows\x64\runner\Release"
-          $dst = "Nexto-$env:APP_VER-windows-amd64.zip"
-          Compress-Archive -Path "$src\*" -DestinationPath $dst -Force
-          Get-FileHash $dst -Algorithm SHA256 | Format-List
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "windows\installer.iss"
+          Get-ChildItem dist
+          Get-FileHash "dist\Nexto-$env:APP_VER-windows-amd64-setup.exe" -Algorithm SHA256 | Format-List
 
       - uses: actions/upload-artifact@v4
         with:
           name: windows-amd64
-          path: Nexto-*-windows-amd64.zip
+          path: dist/Nexto-*-windows-amd64-setup.exe
 
   macos-arm64:
     name: macos-arm64
