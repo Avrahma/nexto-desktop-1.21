@@ -668,7 +668,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "disabled": MessageLookupByLibrary.simpleMessage("已关闭"),
     "disclaimer": MessageLookupByLibrary.simpleMessage("免责声明"),
     "disclaimerDesc": MessageLookupByLibrary.simpleMessage(
-      "本软件致力于为正规跨境电商卖家、外贸企业、跨境SOHO及出海品牌方，注册用户必须是具备完全民事行为能力的自然人、法人或其他组织。用户必须承诺开展的商业经营活动完全“合规经营”，绝对承诺出现违规，平台有权在不事先通知的情况下，采取限制登录、或永久封禁账户的惩罚措施，且不予退还任何款项；使用本软件的全部行为及其后果由用户独立承担风险，同意声明代表您已完全知晓并确认了这一点，如不同意，请选择退出！",
+      "本软件致力于为正规跨境电商卖家、外贸企业、跨境SOHO及出海品牌方，注册用户必须是具备完全民事行为能力的自然人、法人或其他组织。用户必须承诺开展的商业经营活动完全“合规经营”绝对承诺，出现违规平台有权在不事先通知的情况下，采取限制登录、或永久封禁账户的惩罚措施，且不予退还任何款项，使用本软件的全部行为及其后果独立承担风险，同意声明代表您已完全知晓并确认了这一点，如不同意，请选择退出！",
     ),
     "discoverNewVersion": MessageLookupByLibrary.simpleMessage("发现新版本"),
     "discovery": MessageLookupByLibrary.simpleMessage("发现新版本"),

@@ -51,6 +51,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
       await _maybeMigrateDesktopLayoutV8();
       await _maybeMigrateDesktopLayoutV9();
       await _maybeMigrateDesktopLayoutV10();
+      await _maybeMigrateDesktopLayoutV11();
     });
   }
 
@@ -186,6 +187,8 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
       final intranetIp =
           remaining.remove(DashboardWidget.intranetIp.family) ??
           DashboardWidget.intranetIp;
+      // 独立的「网络速度」模块已并入账户卡，迁移时丢弃，避免底部重复。
+      remaining.remove(DashboardWidget.networkSpeed.family);
       widgets.addAll(remaining.values);
       // 「内网 IP」固定置于网格最下方。
       widgets.add(intranetIp);
@@ -222,6 +225,29 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
       if (!mounted) return;
       _saveWidgets(_currentWidgets(), sizes: sizes);
       await prefs.setBool(_kDesktopLayoutV10, true);
+    } catch (_) {
+      // 迁移失败不影响正常使用。
+    }
+  }
+
+  static const String _kDesktopLayoutV11 = 'app_dashboard_layout_desktop_v12';
+
+  /// 桌面端布局迁移 V11：移除独立的「网络速度」模块。
+  /// 账户卡已内置网速显示，旧布局底部残留的独立网速模块会造成重复。
+  Future<void> _maybeMigrateDesktopLayoutV11() async {
+    if (system.isAndroid) return;
+    try {
+      final prefs = await preferences.sharedPreferencesCompleter.future;
+      if (prefs == null || (prefs.getBool(_kDesktopLayoutV11) ?? false)) {
+        return;
+      }
+      final widgets = [
+        for (final item in _currentWidgets())
+          if (item.family != DashboardWidget.networkSpeed.family) item,
+      ];
+      if (!mounted) return;
+      _saveWidgets(widgets);
+      await prefs.setBool(_kDesktopLayoutV11, true);
     } catch (_) {
       // 迁移失败不影响正常使用。
     }

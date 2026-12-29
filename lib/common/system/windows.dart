@@ -226,15 +226,19 @@ class Windows {
 
   Future<bool>? _registerServiceInFlight;
 
-  Future<bool> registerService() {
-    return _registerServiceInFlight ??= _registerService().whenComplete(
-      () => _registerServiceInFlight = null,
-    );
+  Future<bool> registerService({bool allowElevation = true}) {
+    return _registerServiceInFlight ??= _registerService(
+      allowElevation: allowElevation,
+    ).whenComplete(() => _registerServiceInFlight = null);
   }
 
-  Future<bool> _registerService() async {
+  Future<bool> _registerService({bool allowElevation = true}) async {
     await HelperAuthManager.ensureAuthKey();
     if (await isHelperHealthy()) return true;
+
+    // 启动路径不允许提权：服务未就绪时静默降级为直连内核，
+    // 避免每次启动弹出 UAC。仅在用户主动授权（如开启 TUN）时才允许提权。
+    if (!allowElevation) return false;
 
     if (!await _configureHelperService()) return false;
 

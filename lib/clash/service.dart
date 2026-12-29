@@ -214,7 +214,7 @@ class ClashService extends ClashHandlerInterface {
     if (_usesHelper) {
       final serviceOk = AppIdentity.isDev
           ? (await windows?.isHelperHealthy() ?? false)
-          : (await windows?.registerService() ?? false);
+          : (await windows?.registerService(allowElevation: false) ?? false);
       if (serviceOk) {
         final started = await helperClient.startCore(
           corePath: appPath.corePath,
