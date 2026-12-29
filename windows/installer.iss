@@ -1,6 +1,6 @@
 ; Nexto Windows 安装包脚本（Inno Setup）
 #define MyAppName "Nexto"
-#define MyAppVersion "1.21.6"
+#define MyAppVersion "1.21.7"
 #define MyAppExeName "Nexto.exe"
 #define MyCoreExeName "NextoCore.exe"
 #define MyHelperExeName "NextoHelperService.exe"

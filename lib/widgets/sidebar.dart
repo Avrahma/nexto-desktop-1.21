@@ -216,10 +216,32 @@ class _SidebarOverlayState extends State<_SidebarOverlay> {
   }
 }
 
-class AppSidebarContainer extends ConsumerWidget {
+class AppSidebarContainer extends ConsumerStatefulWidget {
   final Widget child;
 
   const AppSidebarContainer({super.key, required this.child});
+
+  @override
+  ConsumerState<AppSidebarContainer> createState() =>
+      _AppSidebarContainerState();
+}
+
+class _AppSidebarContainerState extends ConsumerState<AppSidebarContainer> {
+  @override
+  void initState() {
+    super.initState();
+    AppVisibility.instance.addListener(_onVisibilityChanged);
+  }
+
+  void _onVisibilityChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    AppVisibility.instance.removeListener(_onVisibilityChanged);
+    super.dispose();
+  }
 
   double get _headerHeight => _sidebarHeaderHeight;
 
@@ -461,11 +483,8 @@ class AppSidebarContainer extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return ListenableBuilder(
-      listenable: AppVisibility.instance,
-      builder: (context, _) => _buildSidebar(context, ref),
-    );
+  Widget build(BuildContext context) {
+    return _buildSidebar(context, ref);
   }
 
   Widget _buildSidebar(BuildContext context, WidgetRef ref) {
@@ -480,7 +499,7 @@ class AppSidebarContainer extends ConsumerWidget {
       ),
     );
     if (isMobileView) {
-      return child;
+      return widget.child;
     }
     // 桌面端侧边栏「配置」入口默认完全隐藏，仅首页标题连点 3 次临时显示。
     final navigationItems = AppVisibility.instance.navProfileVisible
@@ -716,7 +735,7 @@ class AppSidebarContainer extends ConsumerWidget {
                               context: context,
                               removeLeft: true,
                               removeTop: system.isMacOS,
-                              child: child,
+                              child: widget.child,
                             ),
                           ),
                         ),
