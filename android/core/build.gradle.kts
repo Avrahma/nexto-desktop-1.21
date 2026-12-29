@@ -9,6 +9,11 @@ android {
 
     defaultConfig {
         minSdk = 24
+        // 与 app 模块保持一致：仅打包 arm64-v8a，避免 CMake 为缺失 jniLibs 的
+        // 其他 ABI（armeabi-v7a/x86/x86_64）编译 core.cpp 时报 libmeta.h 缺失。
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     buildTypes {
