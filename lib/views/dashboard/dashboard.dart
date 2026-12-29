@@ -299,11 +299,14 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
 
   List<DashboardWidget> _addableWidgets(List<DashboardWidget> current) {
     final families = {for (final item in current) item.family};
+    final isDesktop = !system.isAndroid;
     return [
       for (final item in DashboardWidget.values)
         if (item == item.family &&
             !families.contains(item) &&
-            item.platforms.contains(SupportPlatform.currentPlatform))
+            item.platforms.contains(SupportPlatform.currentPlatform) &&
+            // 桌面端网络速度固定显示在账户卡右侧，不再作为可添加模块
+            !(isDesktop && item.family == DashboardWidget.networkSpeed.family))
           item,
     ];
   }
