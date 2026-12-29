@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:bett_box/common/app_visibility.dart';
 import 'package:bett_box/common/common.dart';
 import 'package:bett_box/enum/enum.dart';
 import 'package:bett_box/models/models.dart';
@@ -461,8 +462,15 @@ class AppSidebarContainer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    return ListenableBuilder(
+      listenable: AppVisibility.instance,
+      builder: (context, _) => _buildSidebar(context, ref),
+    );
+  }
+
+  Widget _buildSidebar(BuildContext context, WidgetRef ref) {
     ref.watch(appSettingProvider.select((s) => s.locale));
-    final (navigationItems, isMobileView, currentIndex) = ref.watch(
+    final (allNavigationItems, isMobileView, _) = ref.watch(
       navigationStateProvider.select(
         (state) => (
           state.navigationItems,
@@ -474,6 +482,18 @@ class AppSidebarContainer extends ConsumerWidget {
     if (isMobileView) {
       return child;
     }
+    // 桌面端侧边栏「配置」入口默认完全隐藏，仅首页标题连点 3 次临时显示。
+    final navigationItems = AppVisibility.instance.navProfileVisible
+        ? allNavigationItems
+        : allNavigationItems
+              .where((item) => item.label != PageLabel.profiles)
+              .toList();
+    // 隐藏「配置」后下标会错位，按当前页面标签重新计算选中项。
+    final currentLabel = ref.watch(currentPageLabelProvider);
+    var currentIndex = navigationItems.indexWhere(
+      (item) => item.label == currentLabel,
+    );
+    if (currentIndex < 0) currentIndex = 0;
     final expandedWidth = _calculateExpandedWidth(context, navigationItems);
     final needSafeArea = !system.isDesktop;
     final leftInset = needSafeArea ? MediaQuery.paddingOf(context).left : 0.0;

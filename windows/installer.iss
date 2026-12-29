@@ -1,6 +1,6 @@
 ; Nexto Windows 安装包脚本（Inno Setup）
 #define MyAppName "Nexto"
-#define MyAppVersion "1.21.4"
+#define MyAppVersion "1.21.6"
 #define MyAppExeName "Nexto.exe"
 #define MyCoreExeName "NextoCore.exe"
 #define MyHelperExeName "NextoHelperService.exe"
@@ -24,8 +24,9 @@ ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayIcon={app}\{#MyAppExeName}
 SetupIconFile=runner\resources\app_icon.ico
 PrivilegesRequired=admin
-CloseApplications=yes
-CloseApplicationsFilter={#MyAppExeName},{#MyCoreExeName},{#MyHelperExeName}
+; 覆盖安装时由 [Code] 的 PrepareToInstall 主动停服务并强杀进程，
+; 不再依赖 Restart Manager（旧版后台进程/服务占用文件时会报“错误代码 5”）。
+CloseApplications=no
 
 [Languages]
 Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
@@ -34,7 +35,7 @@ Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务:"
 
 [Files]
-Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs restartreplace
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
@@ -44,6 +45,37 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 Filename: "{app}\{#MyAppExeName}"; Description: "启动 {#MyAppName}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+procedure KillProcessByName(const FileName: String);
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM "' + FileName + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+{ 覆盖安装前：停后台服务并强杀主程序/核心/助手进程，等待文件句柄释放。
+  旧版本后台进程或服务占用 exe 时，直接覆盖会报“尝试替换文件时出错，错误代码 5”。 }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+  I: Integer;
+begin
+  Result := '';
+  NeedsRestart := False;
+
+  Exec('sc', 'stop {#MyHelperServiceName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(800);
+
+  KillProcessByName('{#MyAppExeName}');
+  KillProcessByName('{#MyCoreExeName}');
+  KillProcessByName('{#MyHelperExeName}');
+
+  { 给系统一点时间回收句柄，最多等 3 秒 }
+  for I := 1 to 12 do
+  begin
+    Sleep(250);
+  end;
+end;
+
 function GenerateAuthKey: String;
 var
   i: Integer;

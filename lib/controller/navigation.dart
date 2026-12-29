@@ -105,12 +105,12 @@ extension AppControllerNavigation on AppController {
                 children: [
                   SelectableText(appLocalizations.disclaimerDesc),
                   const SizedBox(height: 16),
-                  Align(
-                    alignment: Alignment.centerLeft,
+                  Center(
                     child: SizedBox(
                       width: 220,
                       child: TextField(
                         controller: inputController,
+                        textAlign: TextAlign.center,
                         decoration: const InputDecoration(
                           border: OutlineInputBorder(),
                           isDense: true,
