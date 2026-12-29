@@ -7,6 +7,7 @@ pub mod named_pipe {
     pub async fn run(pipe_name: &str) -> anyhow::Result<()> {
         let pipe_security = PipeSecurityAttributes::new()?;
         let mut first_instance = true;
+        let mut first_instance_attempt = 0u32;
 
         loop {
             let mut pipe = match ServerOptions::new()
@@ -18,11 +19,22 @@ pub mod named_pipe {
                 Ok(pipe) => pipe,
                 Err(e) => {
                     // The first instance must be created with first_pipe_instance(true)
-                    // to guarantee no other process squatted the pipe name; if that
-                    // fails, abort instead of weakening the guarantee. Later failures
-                    // are transient, so log and retry rather than stop the service.
+                    // to guarantee no other process squatted the pipe name. When the
+                    // service is restarted the previous instance may still hold the
+                    // name for a short moment, so retry for a bounded time instead of
+                    // exiting immediately (an immediate exit makes the client see
+                    // ERROR_BROKEN_PIPE and fail authorization).
                     if first_instance {
-                        return Err(e.into());
+                        first_instance_attempt += 1;
+                        if first_instance_attempt >= 40 {
+                            crate::ops::logs::log_message(format!(
+                                "Failed to claim helper pipe after {} attempts: {}",
+                                first_instance_attempt, e
+                            ));
+                            return Err(e.into());
+                        }
+                        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                        continue;
                     }
                     crate::ops::logs::log_message(format!("Failed to create pipe instance: {}", e));
                     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
@@ -103,10 +115,13 @@ pub mod named_pipe {
             (Some(c), Some(h)) => c.as_os_str().eq_ignore_ascii_case(h.as_os_str()),
             _ => false,
         };
-        same_dir
-            && client
-                .file_name()
-                .is_some_and(|name| name.eq_ignore_ascii_case("Bettbox.exe"))
+        same_dir && client.file_name().is_some_and(|name| {
+            name.eq_ignore_ascii_case(env!("CLIENT_EXE"))
+                || name.eq_ignore_ascii_case(concat!(
+                    env!("CLIENT_EXE"),
+                    ".old"
+                ))
+        })
     }
 
     struct PipeSecurityAttributes {

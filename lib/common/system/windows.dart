@@ -236,6 +236,11 @@ class Windows {
     await HelperAuthManager.ensureAuthKey();
     if (await isHelperHealthy()) return true;
 
+    // 服务已注册但只是停止运行：先尝试无提权启动，成功即可省掉一次 UAC。
+    if (await _tryStartService()) {
+      if (await _waitForHelperHealthy()) return true;
+    }
+
     // 启动路径不允许提权：服务未就绪时静默降级为直连内核，
     // 避免每次启动弹出 UAC。仅在用户主动授权（如开启 TUN）时才允许提权。
     if (!allowElevation) return false;
@@ -243,6 +248,23 @@ class Windows {
     if (!await _configureHelperService()) return false;
 
     return _waitForHelperHealthy();
+  }
+
+  /// 直接尝试启动已注册的 Helper 服务（无需提权时可用）。
+  Future<bool> _tryStartService() async {
+    final check = await Process.run('sc', ['query', appHelperService]);
+    if (check.exitCode != 0) return false;
+    if (check.stdout.toString().contains('RUNNING')) return true;
+    final result = await Process.run('sc', ['start', appHelperService]);
+    if (result.exitCode != 0) {
+      commonPrint.warn(
+        'Start helper service without elevation failed: '
+        '${result.stdout.toString().trim()} ${result.stderr.toString().trim()}',
+        module: 'Helper',
+      );
+      return false;
+    }
+    return true;
   }
 
   Future<bool> isHelperHealthy() async {
@@ -313,20 +335,25 @@ class Windows {
   }
 
   Future<bool> _waitForHelperHealthy() async {
-    for (var attempt = 0; attempt < 20; attempt++) {
+    // 服务启动后 SCM 可能经历 START_PENDING/重启，留出 10 秒窗口，
+    // 期间即使读到 STOPPED 也继续等待，避免误判为不可用而关闭 TUN。
+    for (var attempt = 0; attempt < 40; attempt++) {
       await Future.delayed(const Duration(milliseconds: 250));
       if (await isHelperHealthy()) return true;
 
-      if (attempt > 0 && attempt % 4 == 0) {
+      if (attempt > 0 && attempt % 8 == 0) {
         final check = await Process.run('sc', ['query', appHelperService]);
         final output = check.stdout.toString();
         if (output.contains('STOPPED')) {
-          commonPrint.warn('Helper service stopped', module: 'Helper');
-          break;
+          commonPrint.warn(
+            'Helper service stopped, keep waiting for SCM restart',
+            module: 'Helper',
+          );
         }
       }
     }
 
+    commonPrint.warn('Helper service not healthy after timeout', module: 'Helper');
     return false;
   }
 

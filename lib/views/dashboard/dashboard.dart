@@ -327,6 +327,11 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     }
   }
 
+  /// 桌面端需要保持尺寸一致的模块：配置与网络检测（同为一列两行）。
+  bool _isPairedDesktopTile(DashboardWidget item) =>
+      item == DashboardWidget.profileInfo ||
+      item == DashboardWidget.networkDetection;
+
   Map<String, String> _currentSizes() => ref.read(
     appSettingProvider.select(
       (state) => system.isAndroid
@@ -598,11 +603,22 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
             : state.desktopDashboardSizes,
       ),
     );
+    final isDesktop = !system.isAndroid;
+    // 桌面端：「配置」与「网络检测」同尺寸、同为一列两行；
+    // 不依赖历史保存值，避免旧布局残留导致两者大小不一致。
+    const pairedDesktopSize = DashboardTileSize.tall;
     final children = <DashboardTile>[
       for (final item in dashboardWidgets)
         if (item.platforms.contains(SupportPlatform.currentPlatform) &&
-            _isWidgetVisible(item))
-          (widget: item, size: resolveDashboardSize(item, sizes)),
+            _isWidgetVisible(item) &&
+            // 桌面端网络速度固定与账户卡同列（顶部右侧），网格中不再重复出现
+            !(isDesktop && item.family == DashboardWidget.networkSpeed.family))
+          (
+            widget: item,
+            size: isDesktop && _isPairedDesktopTile(item)
+                ? pairedDesktopSize
+                : resolveDashboardSize(item, sizes),
+          ),
     ];
 
     final title = customTitle ?? appLocalizations.dashboard;
@@ -632,6 +648,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     required double spacing,
     required List<DashboardTile> children,
   }) {
+    final isDesktop = !system.isAndroid;
     return CommonScaffold(
       title: title,
       titleWidget: Padding(
@@ -702,23 +719,29 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                       LayoutBuilder(
                         builder: (context, cardConstraints) {
                           final available = cardConstraints.maxWidth;
-                          // 宽屏下账户卡收窄到约网格一半宽度，右侧放网络速度卡；
-                          // 窄屏保持铺满，网络速度仍留在下方网格中。
+                          // 桌面端：网络速度固定与账户卡同列显示（宽屏并排、窄屏上下叠放），
+                          // 不再进入下方网格，避免底部出现第二个网络速度模块。
                           if (available <= 720) {
-                            return Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: SizedBox(
-                                width: available,
-                                child: const AppAccountCard(),
-                              ),
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const AppAccountCard(),
+                                if (isDesktop) ...[
+                                  const SizedBox(height: 8),
+                                  const NetworkSpeed(),
+                                ],
+                              ],
                             );
                           }
-                          final showSideSpeed = children.any(
-                            (tile) =>
-                                tile.widget == DashboardWidget.networkSpeed ||
-                                tile.widget ==
-                                    DashboardWidget.networkSpeedSmall,
-                          );
+                          final showSideSpeed =
+                              isDesktop ||
+                              children.any(
+                                (tile) =>
+                                    tile.widget ==
+                                        DashboardWidget.networkSpeed ||
+                                    tile.widget ==
+                                        DashboardWidget.networkSpeedSmall,
+                              );
                           if (!showSideSpeed) {
                             final cardWidth = math.min(
                               640.0,

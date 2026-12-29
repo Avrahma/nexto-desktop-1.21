@@ -332,7 +332,12 @@ class Build {
   static Future<void> buildHelper(Target target, String token) async {
     await exec(
       ['cargo', 'build', '--release', '--features', 'windows-service'],
-      environment: {'TOKEN': token},
+      environment: {
+        'TOKEN': token,
+        // Helper 只接受同目录、同名客户端进程的连接；
+        // 必须与安装包中的主程序名保持一致（Nexto.exe / NextoDev.exe）。
+        'CLIENT_EXE': '${Build.identityName}.exe',
+      },
       name: 'build helper',
       workingDirectory: _servicesDir,
     );

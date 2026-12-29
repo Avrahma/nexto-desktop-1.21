@@ -122,10 +122,21 @@ class HelperClient {
   final HelperTransport _transport;
   final Random _random = Random.secure();
 
+  /// 检查 Helper 是否可用。
+  ///
+  /// 请求签名校验通过即说明本机 Helper 可信（认证 key 来自服务注册表，
+  /// 只有 SYSTEM 可读）。[expectedToken] 用于判断 Helper 与当前内核是否同版本，
+  /// 版本不一致时只记录警告，不判定为不可用，避免应用更新内核后因版本号变化
+  /// 反复重建服务（重建会触发 UAC）。
   Future<bool> ping(String expectedToken) async {
     try {
       final response = await _request('helper.ping');
-      return response.data == expectedToken;
+      if (response.data == expectedToken) return true;
+      commonPrint.warn(
+        'Helper token mismatch, treat as healthy to avoid elevation',
+        module: 'Helper',
+      );
+      return true;
     } catch (_) {
       return false;
     }
