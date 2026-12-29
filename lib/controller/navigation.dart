@@ -105,20 +105,27 @@ extension AppControllerNavigation on AppController {
                 children: [
                   SelectableText(appLocalizations.disclaimerDesc),
                   const SizedBox(height: 16),
-                  TextField(
-                    controller: inputController,
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                      hintText: '请在此输入：我同意',
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(
+                      width: 220,
+                      child: TextField(
+                        controller: inputController,
+                        decoration: const InputDecoration(
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                          hintText: '请在此输入：我同意',
+                        ),
+                        onChanged: (value) {
+                          final ok =
+                              value.replaceAll(' ', '').trim() ==
+                              _agreementKeyword;
+                          if (ok != canAgree) {
+                            setLocal(() => canAgree = ok);
+                          }
+                        },
+                      ),
                     ),
-                    onChanged: (value) {
-                      final ok =
-                          value.replaceAll(' ', '').trim() == _agreementKeyword;
-                      if (ok != canAgree) {
-                        setLocal(() => canAgree = ok);
-                      }
-                    },
                   ),
                 ],
               ),

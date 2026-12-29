@@ -190,7 +190,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
       // 「内网 IP」固定置于网格最下方。
       widgets.add(intranetIp);
       final sizes = {..._currentSizes()}
-        ..['profileInfo'] = DashboardWidget.profileInfo.nativeSize.name
+        ..['profileInfo'] = DashboardTileSize.tall.name
         ..['networkDetection'] = DashboardTileSize.tall.name
         ..['startButton'] = DashboardTileSize.tall.name
         ..['trafficUsage'] = DashboardTileSize.tall.name
@@ -206,7 +206,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     }
   }
 
-  static const String _kDesktopLayoutV10 = 'app_dashboard_layout_desktop_v10';
+  static const String _kDesktopLayoutV10 = 'app_dashboard_layout_desktop_v11';
 
   /// 桌面端布局迁移 V10：把「配置」模块的已存尺寸校正回 v1.19.53 的尺寸
   /// （nativeSize = tall），仅修正尺寸，不改动模块顺序与实现。
@@ -218,7 +218,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
         return;
       }
       final sizes = {..._currentSizes()}
-        ..['profileInfo'] = DashboardWidget.profileInfo.nativeSize.name;
+        ..['profileInfo'] = DashboardTileSize.tall.name;
       if (!mounted) return;
       _saveWidgets(_currentWidgets(), sizes: sizes);
       await prefs.setBool(_kDesktopLayoutV10, true);

@@ -53,7 +53,6 @@ const defaultAccessControl = AccessControl();
 final defaultThemeProps = ThemeProps(usePhosphorIcons: system.isAndroid);
 
 const List<DashboardWidget> defaultDashboardWidgets = [
-  DashboardWidget.networkSpeed,
   DashboardWidget.profileInfo,
   DashboardWidget.systemProxyButton,
   DashboardWidget.tunButton,
