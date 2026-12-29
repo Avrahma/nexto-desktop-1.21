@@ -607,36 +607,43 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
       ),
     );
     final isDesktop = !system.isAndroid;
-    // 桌面端：「配置」与「网络检测」同尺寸、同为一列两行；
-    // 不依赖历史保存值，避免旧布局残留导致两者大小不一致。
-    const pairedDesktopSize = DashboardTileSize.tall;
-    final children = <DashboardTile>[
-      for (final item in dashboardWidgets)
-        if (item.platforms.contains(SupportPlatform.currentPlatform) &&
-            _isWidgetVisible(item) &&
-            // 桌面端网络速度固定与账户卡同列（顶部右侧），网格中不再重复出现
-            !(isDesktop && item.family == DashboardWidget.networkSpeed.family))
-          (
-            widget: item,
-            size: isDesktop && _isPairedDesktopTile(item)
-                ? pairedDesktopSize
-                : resolveDashboardSize(item, sizes),
-          ),
-    ];
-
     final title = customTitle ?? appLocalizations.dashboard;
-    return LayoutBuilder(
-      builder: (context, page) => _buildScaffold(
-        title: title,
-        inset: math.max(0, (page.maxWidth - dashboardMaxGridWidth) / 2),
-        isMobileView: isMobileView,
-        showStartSwitch: showStartSwitch,
-        isDark: isDark,
-        watermark: watermark,
-        isPlain: isPlain,
-        spacing: spacing,
-        children: children,
-      ),
+    // 套餐状态（登录 / 购买 / 到期）变化时立即刷新首页模块：
+    // 有有效套餐才显示「配置」模块，无套餐或已到期时隐藏。
+    return ListenableBuilder(
+      listenable: AppAuth.instance,
+      builder: (context, _) {
+        // 桌面端：「配置」与「网络检测」同尺寸、同为一列两行；
+        // 不依赖历史保存值，避免旧布局残留导致两者大小不一致。
+        const pairedDesktopSize = DashboardTileSize.tall;
+        final children = <DashboardTile>[
+          for (final item in dashboardWidgets)
+            if (item.platforms.contains(SupportPlatform.currentPlatform) &&
+                _isWidgetVisible(item) &&
+                // 桌面端网络速度固定与账户卡同列（顶部右侧），网格中不再重复出现
+                !(isDesktop &&
+                    item.family == DashboardWidget.networkSpeed.family))
+              (
+                widget: item,
+                size: isDesktop && _isPairedDesktopTile(item)
+                    ? pairedDesktopSize
+                    : resolveDashboardSize(item, sizes),
+              ),
+        ];
+        return LayoutBuilder(
+          builder: (context, page) => _buildScaffold(
+            title: title,
+            inset: math.max(0, (page.maxWidth - dashboardMaxGridWidth) / 2),
+            isMobileView: isMobileView,
+            showStartSwitch: showStartSwitch,
+            isDark: isDark,
+            watermark: watermark,
+            isPlain: isPlain,
+            spacing: spacing,
+            children: children,
+          ),
+        );
+      },
     );
   }
 
