@@ -52,22 +52,14 @@ begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM "' + FileName + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 
-{ 判断进程是否仍在运行：tasklist 输出重定向到临时文件后匹配进程名。
-  中文系统无匹配时输出“信息: 没有运行的任务匹配指定标准。”，不含进程名。 }
+{ 判断进程是否仍在运行：tasklist 过滤后交给 find 匹配进程名，
+  找到返回 0、未找到返回 1，直接用退出码判断，避免解析本地化输出。 }
 function IsProcessRunning(const FileName: String): Boolean;
 var
   ResultCode: Integer;
-  TmpFile: String;
-  Output: String;
 begin
-  Result := False;
-  TmpFile := ExpandConstant('{tmp}\nexto_tasklist.txt');
-  if Exec(ExpandConstant('{cmd}'), '/C tasklist /FI "IMAGENAME eq ' + FileName + '" /NH > "' + TmpFile + '" 2>NUL', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
-  begin
-    if LoadStringFromFile(TmpFile, Output) then
-      Result := Pos(Lowercase(FileName), Lowercase(Output)) > 0;
-    DeleteFile(TmpFile);
-  end;
+  Exec(ExpandConstant('{cmd}'), '/C tasklist /FI "IMAGENAME eq ' + FileName + '" /NH | find /I "' + FileName + '" >NUL', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Result := (ResultCode = 0);
 end;
 
 { 停后台服务并强杀主程序/核心/助手进程，轮询等待句柄释放。
