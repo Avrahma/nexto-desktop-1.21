@@ -1,6 +1,6 @@
 ; Nexto Windows 安装包脚本（Inno Setup）
 #define MyAppName "Nexto"
-#define MyAppVersion "1.21.7"
+#define MyAppVersion "1.21.8"
 #define MyAppExeName "Nexto.exe"
 #define MyCoreExeName "NextoCore.exe"
 #define MyHelperExeName "NextoHelperService.exe"
@@ -52,28 +52,55 @@ begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM "' + FileName + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 
-{ 覆盖安装前：停后台服务并强杀主程序/核心/助手进程，等待文件句柄释放。
-  旧版本后台进程或服务占用 exe 时，直接覆盖会报“尝试替换文件时出错，错误代码 5”。 }
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+{ 判断进程是否仍在运行：tasklist 输出重定向到临时文件后匹配进程名。
+  中文系统无匹配时输出“信息: 没有运行的任务匹配指定标准。”，不含进程名。 }
+function IsProcessRunning(const FileName: String): Boolean;
+var
+  ResultCode: Integer;
+  TmpFile: String;
+  Output: String;
+begin
+  Result := False;
+  TmpFile := ExpandConstant('{tmp}\nexto_tasklist.txt');
+  if Exec(ExpandConstant('{cmd}'), '/C tasklist /FI "IMAGENAME eq ' + FileName + '" /NH > "' + TmpFile + '" 2>NUL', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  begin
+    if LoadStringFromFile(TmpFile, Output) then
+      Result := Pos(Lowercase(FileName), Lowercase(Output)) > 0;
+    DeleteFile(TmpFile);
+  end;
+end;
+
+{ 停后台服务并强杀主程序/核心/助手进程，轮询等待句柄释放。
+  进程已退出则立即返回，不再固定等待，避免安装/卸载卡顿。 }
+procedure StopAndKillAll;
 var
   ResultCode: Integer;
   I: Integer;
 begin
-  Result := '';
-  NeedsRestart := False;
-
   Exec('sc', 'stop {#MyHelperServiceName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Sleep(800);
 
   KillProcessByName('{#MyAppExeName}');
   KillProcessByName('{#MyCoreExeName}');
   KillProcessByName('{#MyHelperExeName}');
 
-  { 给系统一点时间回收句柄，最多等 3 秒 }
-  for I := 1 to 12 do
+  { 最多等 3 秒（20 × 150ms），三个进程都退出就提前结束 }
+  for I := 1 to 20 do
   begin
-    Sleep(250);
+    if (not IsProcessRunning('{#MyAppExeName}')) and
+       (not IsProcessRunning('{#MyCoreExeName}')) and
+       (not IsProcessRunning('{#MyHelperExeName}')) then
+      Break;
+    Sleep(150);
   end;
+end;
+
+{ 覆盖安装前：停后台服务并强杀主程序/核心/助手进程，等待文件句柄释放。
+  旧版本后台进程或服务占用 exe 时，直接覆盖会报“尝试替换文件时出错，错误代码 5”。 }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  NeedsRestart := False;
+  StopAndKillAll;
 end;
 
 function GenerateAuthKey: String;
@@ -175,10 +202,25 @@ begin
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  ResultCode: Integer;
 begin
-  if CurUninstallStep = usPostUninstall then
+  if CurUninstallStep = usUninstall then
   begin
+    { 必须在删文件之前停服务、杀进程：旧逻辑放在 usPostUninstall，
+      文件删除时 exe 仍被占用，导致安装目录残留、卸载后还能打开。 }
+    StopAndKillAll;
     UnregisterHelperService;
     UnregisterCoreFirewallRule;
+
+    { 清理开机自启计划任务（AutoLaunch 在 Windows 上通过 schtasks 注册） }
+    Exec('schtasks', '/Delete /TN "{#MyAppName}" /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec('schtasks', '/Delete /TN "{#MyAppName} Portable" /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end;
+
+  if CurUninstallStep = usPostUninstall then
+  begin
+    { 兜底清空安装目录：配置、日志、以及未被卸载程序删除的残留文件 }
+    DelTree(ExpandConstant('{app}'), True, True, True);
   end;
 end;
