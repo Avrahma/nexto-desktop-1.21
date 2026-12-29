@@ -54,15 +54,16 @@ final defaultThemeProps = ThemeProps(usePhosphorIcons: system.isAndroid);
 
 const List<DashboardWidget> defaultDashboardWidgets = [
   DashboardWidget.networkSpeed,
+  DashboardWidget.profileInfo,
   DashboardWidget.systemProxyButton,
   DashboardWidget.tunButton,
   DashboardWidget.outboundMode,
   DashboardWidget.networkDetection,
-  DashboardWidget.intranetIp,
   DashboardWidget.trafficUsage,
   DashboardWidget.memoryInfo,
   DashboardWidget.connectionsCount,
   DashboardWidget.startButton,
+  DashboardWidget.intranetIp,
 ];
 
 const List<DashboardWidget> defaultAndroidDashboardWidgets = [

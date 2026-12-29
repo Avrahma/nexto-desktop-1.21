@@ -44,13 +44,187 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     }
     // 续费/购买后账号信息变化时重建首页，让「配置」模块按新套餐状态显示。
     AppAuth.instance.addListener(_onAuthChanged);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _maybeMigrateAndroidLayout();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _maybeMigrateAndroidLayout();
+      // 桌面端：按 1.19.74 的首页排布重排（V7~V10，均幂等）
+      await _maybeMigrateDesktopLayout();
+      await _maybeMigrateDesktopLayoutV8();
+      await _maybeMigrateDesktopLayoutV9();
+      await _maybeMigrateDesktopLayoutV10();
     });
   }
 
   void _onAuthChanged() {
     if (mounted) setState(() {});
+  }
+
+  static const String _kDesktopLayoutV7 = 'app_dashboard_layout_desktop_v7';
+
+  /// 桌面端布局迁移：按首页设计稿重排网格
+  /// （左列系统代理 / 虚拟网卡 / 内网 IP，中列网络检测长卡，
+  /// 右列启动开关长卡，底部流量统计横卡）。
+  Future<void> _maybeMigrateDesktopLayout() async {
+    if (system.isAndroid) return;
+    try {
+      final prefs = await preferences.sharedPreferencesCompleter.future;
+      if (prefs == null || (prefs.getBool(_kDesktopLayoutV7) ?? false)) {
+        return;
+      }
+      final original = [..._currentWidgets()];
+      const order = [
+        DashboardWidget.systemProxyButton,
+        DashboardWidget.networkDetection,
+        DashboardWidget.startButton,
+        DashboardWidget.tunButton,
+        DashboardWidget.intranetIp,
+        DashboardWidget.trafficUsage,
+      ];
+      final remaining = <DashboardWidget, DashboardWidget>{
+        for (final item in original) item.family: item,
+      };
+      final widgets = <DashboardWidget>[];
+      for (final family in order) {
+        final found = remaining.remove(family);
+        if (found != null) widgets.add(found);
+      }
+      widgets.addAll(remaining.values);
+      final sizes = {..._currentSizes()}
+        ..['networkDetection'] = DashboardTileSize.tall.name
+        ..['startButton'] = DashboardTileSize.tall.name
+        ..['trafficUsage'] = DashboardTileSize.wide.name;
+      if (!mounted) return;
+      _saveWidgets(widgets, sizes: sizes);
+      await prefs.setBool(_kDesktopLayoutV7, true);
+    } catch (_) {
+      // 迁移失败不影响正常使用。
+    }
+  }
+
+  static const String _kDesktopLayoutV8 = 'app_dashboard_layout_desktop_v8';
+
+  /// 桌面端布局迁移 V8：
+  /// 1) 首页固定包含「配置」模块（缺失则补到网格首位）；
+  /// 2) 内网 IP 模块保留，并固定到网格最下方。
+  Future<void> _maybeMigrateDesktopLayoutV8() async {
+    if (system.isAndroid) return;
+    try {
+      final prefs = await preferences.sharedPreferencesCompleter.future;
+      if (prefs == null || (prefs.getBool(_kDesktopLayoutV8) ?? false)) {
+        return;
+      }
+      final widgets = [..._currentWidgets()];
+      final sizes = {..._currentSizes()};
+      final profileFamily = DashboardWidget.profileInfo.family;
+      final existingProfile = widgets.indexWhere(
+        (item) => item.family == profileFamily,
+      );
+      final currentProfile = existingProfile >= 0
+          ? widgets.removeAt(existingProfile)
+          : DashboardWidget.profileInfo;
+      final anchor = widgets.indexWhere(
+        (item) =>
+            item.family == DashboardWidget.networkDetection.family ||
+            item.family == DashboardWidget.systemProxyButton.family,
+      );
+      widgets.insert(anchor < 0 ? 0 : anchor, currentProfile);
+      // 配置卡使用原生尺寸（与 v1.19.49 一致）。
+      sizes['profileInfo'] = DashboardWidget.profileInfo.nativeSize.name;
+      final ipIndex = widgets.indexWhere(
+        (item) => item.family == DashboardWidget.intranetIp.family,
+      );
+      final intranetIp = ipIndex >= 0
+          ? widgets.removeAt(ipIndex)
+          : DashboardWidget.intranetIp;
+      widgets.add(intranetIp);
+      if (!mounted) return;
+      _saveWidgets(widgets, sizes: sizes);
+      await prefs.setBool(_kDesktopLayoutV8, true);
+    } catch (_) {
+      // 迁移失败不影响正常使用。
+    }
+  }
+
+  static const String _kDesktopLayoutV9 = 'app_dashboard_layout_desktop_v9';
+
+  /// 桌面端布局迁移 V9：按设计稿重排首页网格（3 列，全部使用原版模块尺寸）。
+  /// 第一排：「配置」「网络检测」「启动开关」（1 列 × 2 行）；
+  /// 第二排：「流量统计」「出站模式」（1 列 × 2 行），
+  ///        第三列自上而下叠放「虚拟网卡」「系统代理」（1 列 × 1 行）；
+  /// 最下方：「内网 IP」（1 列 × 1 行）。
+  Future<void> _maybeMigrateDesktopLayoutV9() async {
+    if (system.isAndroid) return;
+    try {
+      final prefs = await preferences.sharedPreferencesCompleter.future;
+      if (prefs == null || (prefs.getBool(_kDesktopLayoutV9) ?? false)) {
+        return;
+      }
+      final original = [..._currentWidgets()];
+      const order = <DashboardWidget>[
+        DashboardWidget.profileInfo,
+        DashboardWidget.networkDetection,
+        DashboardWidget.startButton,
+        DashboardWidget.trafficUsage,
+        DashboardWidget.outboundModeV2,
+        DashboardWidget.tunButton,
+        DashboardWidget.systemProxyButton,
+      ];
+      final remaining = <DashboardWidget, DashboardWidget>{
+        for (final item in original) item.family: item,
+      };
+      final widgets = <DashboardWidget>[];
+      for (final family in order) {
+        final found = remaining.remove(family.family);
+        if (found != null) {
+          widgets.add(found);
+        } else if (family == DashboardWidget.profileInfo ||
+            family == DashboardWidget.startButton) {
+          // 「配置」为固定模块，「启动开关」需显式落位到第三列，
+          // 否则会由 dashboardState 追加到网格末尾，导致排版错位。
+          widgets.add(family);
+        }
+      }
+      final intranetIp =
+          remaining.remove(DashboardWidget.intranetIp.family) ??
+          DashboardWidget.intranetIp;
+      widgets.addAll(remaining.values);
+      // 「内网 IP」固定置于网格最下方。
+      widgets.add(intranetIp);
+      final sizes = {..._currentSizes()}
+        ..['profileInfo'] = DashboardWidget.profileInfo.nativeSize.name
+        ..['networkDetection'] = DashboardTileSize.tall.name
+        ..['startButton'] = DashboardTileSize.tall.name
+        ..['trafficUsage'] = DashboardTileSize.tall.name
+        ..['outboundModeV2'] = DashboardTileSize.tall.name
+        ..['tunButton'] = DashboardTileSize.small.name
+        ..['systemProxyButton'] = DashboardTileSize.small.name
+        ..['intranetIp'] = DashboardTileSize.small.name;
+      if (!mounted) return;
+      _saveWidgets(widgets, sizes: sizes);
+      await prefs.setBool(_kDesktopLayoutV9, true);
+    } catch (_) {
+      // 迁移失败不影响正常使用。
+    }
+  }
+
+  static const String _kDesktopLayoutV10 = 'app_dashboard_layout_desktop_v10';
+
+  /// 桌面端布局迁移 V10：把「配置」模块的已存尺寸校正回 v1.19.53 的尺寸
+  /// （nativeSize = tall），仅修正尺寸，不改动模块顺序与实现。
+  Future<void> _maybeMigrateDesktopLayoutV10() async {
+    if (system.isAndroid) return;
+    try {
+      final prefs = await preferences.sharedPreferencesCompleter.future;
+      if (prefs == null || (prefs.getBool(_kDesktopLayoutV10) ?? false)) {
+        return;
+      }
+      final sizes = {..._currentSizes()}
+        ..['profileInfo'] = DashboardWidget.profileInfo.nativeSize.name;
+      if (!mounted) return;
+      _saveWidgets(_currentWidgets(), sizes: sizes);
+      await prefs.setBool(_kDesktopLayoutV10, true);
+    } catch (_) {
+      // 迁移失败不影响正常使用。
+    }
   }
 
   static const String _kAndroidLayoutV1 = 'nexto_dashboard_layout_v2';
