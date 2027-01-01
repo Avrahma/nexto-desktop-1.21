@@ -7,7 +7,7 @@ on:
       - 'v*'
 
 env:
-  APP_VER: 1.21.10
+  APP_VER: 1.21.11
 
 jobs:
   windows:
@@ -80,8 +80,14 @@ jobs:
       - name: Package dmg
         run: |
           APP="build/macos/Build/Products/Release/Nexto.app"
+          STAGE="dmg-stage-arm64"
+          rm -rf "$STAGE" && mkdir -p "$STAGE"
+          cp -R "$APP" "$STAGE/"
+          cp "macos/packaging/uninstall/卸载 Nexto.command" "$STAGE/"
+          chmod +x "$STAGE/卸载 Nexto.command"
+          ln -s /Applications "$STAGE/Applications"
           DMG="Nexto-$APP_VER-macos-arm64.dmg"
-          hdiutil create -volname "Nexto" -srcfolder "$APP" -ov -format UDZO "$DMG"
+          hdiutil create -volname "Nexto" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
           shasum -a 256 "$DMG"
 
       - uses: actions/upload-artifact@v4
@@ -118,8 +124,14 @@ jobs:
       - name: Package dmg
         run: |
           APP="build/macos/Build/Products/Release/Nexto.app"
+          STAGE="dmg-stage-amd64"
+          rm -rf "$STAGE" && mkdir -p "$STAGE"
+          cp -R "$APP" "$STAGE/"
+          cp "macos/packaging/uninstall/卸载 Nexto.command" "$STAGE/"
+          chmod +x "$STAGE/卸载 Nexto.command"
+          ln -s /Applications "$STAGE/Applications"
           DMG="Nexto-$APP_VER-macos-amd64.dmg"
-          hdiutil create -volname "Nexto" -srcfolder "$APP" -ov -format UDZO "$DMG"
+          hdiutil create -volname "Nexto" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
           shasum -a 256 "$DMG"
 
       - uses: actions/upload-artifact@v4
