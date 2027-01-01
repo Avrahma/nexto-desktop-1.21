@@ -1,6 +1,6 @@
 ; Nexto Windows 安装包脚本（Inno Setup）
 #define MyAppName "Nexto"
-#define MyAppVersion "1.21.10"
+#define MyAppVersion "1.21.11"
 #define MyAppExeName "Nexto.exe"
 #define MyCoreExeName "NextoCore.exe"
 #define MyHelperExeName "NextoHelperService.exe"
@@ -43,6 +43,19 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "启动 {#MyAppName}"; Flags: nowait postinstall skipifsilent
+
+[UninstallDelete]
+; 完整卸载：连同用户数据目录一并删除，避免重装后自动恢复上次登录态。
+; path_provider 在 Windows 上返回 %APPDATA%\<CompanyName>\<ProductName>。
+Type: filesandordirs; Name: "{userappdata}\com.appshub\{#MyAppName}"
+Type: filesandordirs; Name: "{localappdata}\com.appshub\{#MyAppName}"
+Type: filesandordirs; Name: "{userappdata}\{#MyAppName}"
+Type: filesandordirs; Name: "{localappdata}\{#MyAppName}"
+Type: filesandordirs; Name: "{userappdata}\com.appshub.bettbox"
+Type: filesandordirs; Name: "{localappdata}\com.appshub.bettbox"
+Type: filesandordirs; Name: "{userappdata}\com.appshub\Bettbox"
+Type: filesandordirs; Name: "{localappdata}\com.appshub\Bettbox"
+Type: filesandordirs; Name: "{tmp}\{#MyAppName}"
 
 [Code]
 procedure KillProcessByName(const FileName: String);
@@ -208,11 +221,31 @@ begin
     { 清理开机自启计划任务（AutoLaunch 在 Windows 上通过 schtasks 注册） }
     Exec('schtasks', '/Delete /TN "{#MyAppName}" /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     Exec('schtasks', '/Delete /TN "{#MyAppName} Portable" /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+
+    { 清理注册表：应用配置、自启项、窗口状态等 }
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\com.appshub\{#MyAppName}');
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\com.appshub.bettbox');
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\com.appshub\Bettbox');
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\{#MyAppName}');
+    RegDeleteKeyIncludingSubkeys(HKLM, 'Software\com.appshub\{#MyAppName}');
   end;
 
   if CurUninstallStep = usPostUninstall then
   begin
     { 兜底清空安装目录：配置、日志、以及未被卸载程序删除的残留文件 }
     DelTree(ExpandConstant('{app}'), True, True, True);
+
+    { 兜底清空用户数据目录（[UninstallDelete] 已声明，此处防止进程占用导致漏删） }
+    DelTree(ExpandConstant('{userappdata}\com.appshub\{#MyAppName}'), True, True, True);
+    DelTree(ExpandConstant('{localappdata}\com.appshub\{#MyAppName}'), True, True, True);
+    DelTree(ExpandConstant('{userappdata}\{#MyAppName}'), True, True, True);
+    DelTree(ExpandConstant('{localappdata}\{#MyAppName}'), True, True, True);
+    DelTree(ExpandConstant('{userappdata}\com.appshub.bettbox'), True, True, True);
+    DelTree(ExpandConstant('{localappdata}\com.appshub.bettbox'), True, True, True);
+    DelTree(ExpandConstant('{userappdata}\com.appshub\Bettbox'), True, True, True);
+    DelTree(ExpandConstant('{localappdata}\com.appshub\Bettbox'), True, True, True);
+    { 父目录为空时一并移除 }
+    RemoveDir(ExpandConstant('{userappdata}\com.appshub'));
+    RemoveDir(ExpandConstant('{localappdata}\com.appshub'));
   end;
 end;
