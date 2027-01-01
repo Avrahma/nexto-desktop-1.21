@@ -293,7 +293,7 @@ class ApplicationState extends ConsumerState<Application>
 
   void _autoUpdateProfilesTask() {
     _autoUpdateProfilesTaskTimer = Timer.periodic(
-      const Duration(hours: 24),
+      profileAutoUpdateInterval,
       (_) => unawaited(globalState.appController.autoUpdateProfiles()),
     );
   }

@@ -229,7 +229,7 @@ extension AppControllerStartup on AppController {
         autoLaunch?.updateStatus(_ref.read(appSettingProvider).autoLaunch),
       );
       Future.delayed(const Duration(seconds: 5), () {
-        autoUpdateProfiles();
+        autoUpdateProfiles(force: true);
       });
       _scheduleUpdateCheck();
 

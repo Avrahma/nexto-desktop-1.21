@@ -232,24 +232,46 @@ extension AppControllerProfiles on AppController {
     _ref.read(profilesProvider.notifier).value = profiles;
   }
 
-  bool _isProfileUpdateNeeded(Profile profile) {
-    if (!profile.autoUpdate) return false;
+  /// 单个配置实际生效的更新间隔：不低于 [profileAutoUpdateInterval]。
+  Duration _effectiveUpdateInterval(Profile profile) {
+    final configured = profile.autoUpdateDuration;
+    return configured < profileAutoUpdateInterval
+        ? profileAutoUpdateInterval
+        : configured;
+  }
+
+  bool _isProfileUpdateNeeded(Profile profile, {bool force = false}) {
     if (profile.type != ProfileType.url) return false;
     if (profile.isUpdating) return false;
+    if (force) return true;
+    if (!profile.autoUpdate) return false;
     final lastUpdate = profile.lastUpdateDate;
     if (lastUpdate == null) return true;
-    final expectedNextUpdate = lastUpdate.add(profile.autoUpdateDuration);
+    final expectedNextUpdate = lastUpdate.add(_effectiveUpdateInterval(profile));
     return DateTime.now().difference(expectedNextUpdate) >
         const Duration(minutes: 1);
   }
 
-  Future<void> autoUpdateProfiles() async {
+  /// 自动更新所有到期的配置。
+  ///
+  /// [force] 为 true 时忽略到期时间与单个配置的自动更新开关，用于冷启动全量刷新。
+  /// 失败时汇总为一条中文提示，不打断启动流程。
+  Future<void> autoUpdateProfiles({bool force = false}) async {
+    final failed = <String>[];
     for (final profile in _ref.read(profilesProvider)) {
-      if (!_isProfileUpdateNeeded(profile)) continue;
+      if (!_isProfileUpdateNeeded(profile, force: force)) continue;
       try {
         await updateProfile(profile, validate: false, applyUnchanged: false);
-      } catch (_) {}
+      } catch (e) {
+        failed.add('${profile.label ?? profile.id}：${describeUpdateFailure(e)}');
+      }
     }
+    if (failed.isEmpty) return;
+    final detail = failed.length == 1
+        ? failed.first
+        : '${failed.length} 个配置更新失败\n${failed.take(3).join('\n')}'
+              '${failed.length > 3 ? '\n…' : ''}';
+    globalState.showNotifier('配置自动更新失败\n$detail');
   }
 
   Future<void> checkAndUpdateMissedProfiles() async {
