@@ -23,7 +23,13 @@ Future<void> main(List<String> args) async {
         final content = file.readAsStringSync();
         file.deleteSync();
         if (content.trim().isNotEmpty) {
-          runApp(_StartupErrorApp(message: '上次崩溃记录：$name', detail: content));
+          runApp(
+            _StartupErrorApp(
+              message: '上次崩溃记录：$name',
+              detail: content,
+              onContinue: () => _bootstrap(args),
+            ),
+          );
           return;
         }
       }
@@ -129,10 +135,17 @@ Future<void> _coldStart() async {
 }
 
 class _StartupErrorApp extends StatelessWidget {
-  const _StartupErrorApp({required this.message, required this.detail});
+  const _StartupErrorApp({
+    required this.message,
+    required this.detail,
+    this.onContinue,
+  });
 
   final String message;
   final String detail;
+
+  /// 有崩溃记录时允许跳过提示直接进入应用，避免用户被卡在错误页。
+  final Future<void> Function()? onContinue;
 
   @override
   Widget build(BuildContext context) {
@@ -164,6 +177,24 @@ class _StartupErrorApp extends StatelessWidget {
                   detail,
                   style: const TextStyle(color: Colors.white70, fontSize: 11),
                 ),
+                if (onContinue != null) ...[
+                  const SizedBox(height: 20),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () async {
+                        try {
+                          await onContinue!();
+                        } catch (e, st) {
+                          runApp(
+                            _StartupErrorApp(message: '$e', detail: '$st'),
+                          );
+                        }
+                      },
+                      child: const Text('继续使用'),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

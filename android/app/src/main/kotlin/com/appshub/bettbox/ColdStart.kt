@@ -16,7 +16,6 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import io.flutter.FlutterInjector
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.embedding.engine.FlutterEngineGroup
 import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.plugins.GeneratedPluginRegistrant
 import kotlinx.coroutines.CompletableDeferred
@@ -246,8 +245,8 @@ object ColdStart {
             FlutterInjector.instance().flutterLoader().findAppBundlePath(),
             "_coldStart"
         )
-        val options = FlutterEngineGroup.Options(app).apply { dartEntrypoint = entrypoint }
-        builder = app.engineGroup.createAndRunEngine(options).apply {
+        builder = FlutterEngine(app).apply {
+            dartExecutor.executeDartEntrypoint(entrypoint)
             GeneratedPluginRegistrant.registerWith(this)
             listOf(AppPlugin(), ServicePlugin()).forEach { plugin ->
                 if (plugins.get(plugin.javaClass) == null) {
