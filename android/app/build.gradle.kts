@@ -62,11 +62,11 @@ android {
 
     packaging {
         jniLibs {
-            // 必须为 false：让 .so 以 STORED（未压缩）方式打包，运行时由 linker
-            // 直接从 APK mmap 加载。Android 15+ / targetSdk 35+ 会强制
-            // extractNativeLibs=false，若 .so 仍被压缩，dlopen 会报
-            // "library not found"（libmeta.so 加载失败即此原因）。
-            useLegacyPackaging = false
+            // 与 v1.21.8（已验证可用）保持一致：useLegacyPackaging=true，
+            // .so 以 DEFLATED 打包并由安装器解压到 nativeLibraryDir。
+            // 注意：若改为 false（STORED），必须同时保证 zipalign -P 16 生效，
+            // 否则 APK 内 .so 未按 16KB 对齐，linker 无法 mmap，dlopen 报 not found。
+            useLegacyPackaging = true
             excludes += listOf(
                 "lib/armeabi-v7a/**",
                 "lib/x86/**",
