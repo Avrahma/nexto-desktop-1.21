@@ -87,8 +87,14 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
             mixedPort: int.parse(_mixedPortController.text),
             port: int.parse(_portController.text),
             socksPort: int.parse(_socksPortController.text),
-            redirPort: int.parse(_redirPortController.text),
-            tproxyPort: int.parse(_tProxyPortController.text),
+            // 非 Linux 平台不支持 Redir / TProxy，保存时强制归零，
+            // 防止订阅里携带的端口值被原样写入运行配置。
+            redirPort: system.isLinux
+                ? int.parse(_redirPortController.text)
+                : 0,
+            tproxyPort: system.isLinux
+                ? int.parse(_tProxyPortController.text)
+                : 0,
             externalControllerPort: int.parse(
               _externalControllerPortController.text,
             ),
@@ -341,107 +347,111 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
                       },
                     ),
                   ),
-                  TvTextField(
-                    builder: (tv) => TextFormField(
-                      focusNode: tv.focusNode,
-                      readOnly: tv.readOnly,
-                      showCursor: tv.showCursor,
-                      keyboardType: TextInputType.url,
-                      maxLines: 1,
-                      minLines: 1,
-                      controller: _redirPortController,
-                      onFieldSubmitted: (_) {
-                        _handleUpdate();
-                      },
-                      decoration: InputDecoration(
-                        border: const OutlineInputBorder(),
-                        labelText: appLocalizations.redirPort,
-                      ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return appLocalizations.emptyTip(
-                            appLocalizations.redirPort,
-                          );
-                        }
-                        final port = int.tryParse(value);
-                        if (port == null) {
-                          return appLocalizations.numberTip(
-                            appLocalizations.redirPort,
-                          );
-                        }
-                        if (port == 0) {
+                  // Redir / TProxy 依赖 Linux 内核能力，其他平台不展示，
+                  // 避免用户填入无效端口后产生误导性日志。
+                  if (system.isLinux) ...[
+                    TvTextField(
+                      builder: (tv) => TextFormField(
+                        focusNode: tv.focusNode,
+                        readOnly: tv.readOnly,
+                        showCursor: tv.showCursor,
+                        keyboardType: TextInputType.url,
+                        maxLines: 1,
+                        minLines: 1,
+                        controller: _redirPortController,
+                        onFieldSubmitted: (_) {
+                          _handleUpdate();
+                        },
+                        decoration: InputDecoration(
+                          border: const OutlineInputBorder(),
+                          labelText: appLocalizations.redirPort,
+                        ),
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return appLocalizations.emptyTip(
+                              appLocalizations.redirPort,
+                            );
+                          }
+                          final port = int.tryParse(value);
+                          if (port == null) {
+                            return appLocalizations.numberTip(
+                              appLocalizations.redirPort,
+                            );
+                          }
+                          if (port == 0) {
+                            return null;
+                          }
+                          if (port < 1024 || port > 49151) {
+                            return appLocalizations.portTip(
+                              appLocalizations.redirPort,
+                            );
+                          }
+                          final ports = [
+                            _portController.text,
+                            _socksPortController.text,
+                            _tProxyPortController.text,
+                            _mixedPortController.text,
+                            _externalControllerPortController.text,
+                          ].map((item) => item.trim());
+                          if (ports.contains(value.trim())) {
+                            return appLocalizations.portConflictTip;
+                          }
                           return null;
-                        }
-                        if (port < 1024 || port > 49151) {
-                          return appLocalizations.portTip(
-                            appLocalizations.redirPort,
-                          );
-                        }
-                        final ports = [
-                          _portController.text,
-                          _socksPortController.text,
-                          _tProxyPortController.text,
-                          _mixedPortController.text,
-                          _externalControllerPortController.text,
-                        ].map((item) => item.trim());
-                        if (ports.contains(value.trim())) {
-                          return appLocalizations.portConflictTip;
-                        }
-                        return null;
-                      },
+                        },
+                      ),
                     ),
-                  ),
-                  TvTextField(
-                    builder: (tv) => TextFormField(
-                      focusNode: tv.focusNode,
-                      readOnly: tv.readOnly,
-                      showCursor: tv.showCursor,
-                      keyboardType: TextInputType.url,
-                      maxLines: 1,
-                      minLines: 1,
-                      controller: _tProxyPortController,
-                      onFieldSubmitted: (_) {
-                        _handleUpdate();
-                      },
-                      decoration: InputDecoration(
-                        border: const OutlineInputBorder(),
-                        labelText: appLocalizations.tproxyPort,
-                      ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return appLocalizations.emptyTip(
-                            appLocalizations.tproxyPort,
-                          );
-                        }
-                        final port = int.tryParse(value);
-                        if (port == null) {
-                          return appLocalizations.numberTip(
-                            appLocalizations.tproxyPort,
-                          );
-                        }
-                        if (port == 0) {
-                          return null;
-                        }
-                        if (port < 1024 || port > 49151) {
-                          return appLocalizations.portTip(
-                            appLocalizations.tproxyPort,
-                          );
-                        }
-                        final ports = [
-                          _portController.text,
-                          _socksPortController.text,
-                          _mixedPortController.text,
-                          _redirPortController.text,
-                          _externalControllerPortController.text,
-                        ].map((item) => item.trim());
-                        if (ports.contains(value.trim())) {
-                          return appLocalizations.portConflictTip;
-                        }
+                    TvTextField(
+                      builder: (tv) => TextFormField(
+                        focusNode: tv.focusNode,
+                        readOnly: tv.readOnly,
+                        showCursor: tv.showCursor,
+                        keyboardType: TextInputType.url,
+                        maxLines: 1,
+                        minLines: 1,
+                        controller: _tProxyPortController,
+                        onFieldSubmitted: (_) {
+                          _handleUpdate();
+                        },
+                        decoration: InputDecoration(
+                          border: const OutlineInputBorder(),
+                          labelText: appLocalizations.tproxyPort,
+                        ),
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return appLocalizations.emptyTip(
+                              appLocalizations.tproxyPort,
+                            );
+                          }
+                          final port = int.tryParse(value);
+                          if (port == null) {
+                            return appLocalizations.numberTip(
+                              appLocalizations.tproxyPort,
+                            );
+                          }
+                          if (port == 0) {
+                            return null;
+                          }
+                          if (port < 1024 || port > 49151) {
+                            return appLocalizations.portTip(
+                              appLocalizations.tproxyPort,
+                            );
+                          }
+                          final ports = [
+                            _portController.text,
+                            _socksPortController.text,
+                            _mixedPortController.text,
+                            _redirPortController.text,
+                            _externalControllerPortController.text,
+                          ].map((item) => item.trim());
+                          if (ports.contains(value.trim())) {
+                            return appLocalizations.portConflictTip;
+                          }
 
-                        return null;
-                      },
+                          return null;
+                        },
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ],
             ),

@@ -325,8 +325,10 @@ class AllowLanItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, ref) {
-    final allowLan = ref.watch(
-      patchClashConfigProvider.select((state) => state.allowLan),
+    final (allowLan, mixedPort) = ref.watch(
+      patchClashConfigProvider.select(
+        (state) => (state.allowLan, state.mixedPort),
+      ),
     );
     return ListItem.switchItem(
       leading: const AppIcon(Icons.device_hub),
@@ -355,7 +357,10 @@ class AllowLanItem extends ConsumerWidget {
           ),
         ],
       ),
-      subtitle: Text(appLocalizations.allowLanDesc),
+      // 直接标出局域网设备应连接的端口，避免用户开了开关却不知道用哪个端口。
+      subtitle: Text(
+        '${appLocalizations.allowLanDesc} · ${appLocalizations.mixedPort} $mixedPort',
+      ),
       delegate: SwitchDelegate(
         value: allowLan,
         onChanged: globalState.appController.updateAllowLan,

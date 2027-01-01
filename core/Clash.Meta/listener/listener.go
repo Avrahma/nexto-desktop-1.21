@@ -3,6 +3,7 @@ package listener
 import (
 	"fmt"
 	"net"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -201,6 +202,12 @@ func ReCreateRedir(port int, tunnel C.Tunnel) {
 	redirMux.Lock()
 	defer redirMux.Unlock()
 
+	// Redir 依赖 Linux 内核的 SO_ORIGINAL_DST / IP_TRANSPARENT，
+	// 其他平台无法工作，直接跳过以避免无意义的监听与误导性错误日志。
+	if runtime.GOOS != "linux" {
+		return
+	}
+
 	var err error
 	defer func() {
 		if err != nil {
@@ -235,9 +242,12 @@ func ReCreateRedir(port int, tunnel C.Tunnel) {
 		return
 	}
 
-	redirUDPListener, err = tproxy.NewUDP(addr, tunnel)
-	if err != nil {
-		log.Warnln("Failed to start Redir UDP Listener: %s", err)
+	// UDP 监听失败不影响 TCP redir 已建立的事实，使用独立变量避免污染
+	// 具名返回值 err，否则 defer 会把 UDP 失败误报成 "Start Redir server error"。
+	var udpErr error
+	redirUDPListener, udpErr = tproxy.NewUDP(addr, tunnel)
+	if udpErr != nil {
+		log.Warnln("Failed to start Redir UDP Listener: %s", udpErr)
 	}
 
 	log.Infoln("Redirect proxy listening at: %s", redirListener.Address())
@@ -398,6 +408,11 @@ func ReCreateTProxy(port int, tunnel C.Tunnel) {
 	tproxyMux.Lock()
 	defer tproxyMux.Unlock()
 
+	// TProxy 同样依赖 Linux 内核的 IP_TRANSPARENT，其他平台直接跳过。
+	if runtime.GOOS != "linux" {
+		return
+	}
+
 	var err error
 	defer func() {
 		if err != nil {
@@ -432,9 +447,11 @@ func ReCreateTProxy(port int, tunnel C.Tunnel) {
 		return
 	}
 
-	tproxyUDPListener, err = tproxy.NewUDP(addr, tunnel)
-	if err != nil {
-		log.Warnln("Failed to start TProxy UDP Listener: %s", err)
+	// 同上：UDP 失败用独立变量，避免被 defer 误报为 TProxy 启动失败。
+	var udpErr error
+	tproxyUDPListener, udpErr = tproxy.NewUDP(addr, tunnel)
+	if udpErr != nil {
+		log.Warnln("Failed to start TProxy UDP Listener: %s", udpErr)
 	}
 
 	log.Infoln("TProxy server listening at: %s", tproxyListener.Address())
