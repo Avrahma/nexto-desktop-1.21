@@ -47,7 +47,6 @@ export 'scroll.dart';
 export 'string.dart';
 export 'system.dart';
 export 'telegram_cidrs.dart';
-export 'update_error_text.dart';
 export 'updater.dart';
 export 'text.dart';
 export 'tray.dart';

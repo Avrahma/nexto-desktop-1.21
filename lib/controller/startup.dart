@@ -229,8 +229,6 @@ extension AppControllerStartup on AppController {
         autoLaunch?.updateStatus(_ref.read(appSettingProvider).autoLaunch),
       );
       Future.delayed(const Duration(seconds: 5), () {
-        // 与 v1.21.8 保持一致：冷启动只更新到期配置，不做强制全量刷新，
-        // 避免启动后立即触发内核重载导致闪退。
         autoUpdateProfiles();
       });
       _scheduleUpdateCheck();
