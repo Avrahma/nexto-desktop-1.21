@@ -19,6 +19,7 @@ import com.appshub.bettbox.plugins.VpnPlugin
 import com.appshub.bettbox.widget.HomeWidgets
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.FlutterEngineGroup
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.plugin.common.MethodChannel
@@ -46,9 +47,12 @@ class MainActivity : FlutterActivity() {
         } else {
             installSplashScreen()
         }
+        BettboxApplication.bootLog(this, "MainActivity.onCreate pre-super isCached=$isEngineCached")
         super.onCreate(savedInstanceState)
+        BettboxApplication.bootLog(this, "MainActivity.onCreate post-super")
         enableHighRefreshRate()
         HomeWidgets.handleIntent(intent)
+        BettboxApplication.bootLog(this, "MainActivity.onCreate end")
     }
 
     private fun enableHighRefreshRate() {
@@ -86,17 +90,21 @@ class MainActivity : FlutterActivity() {
 
     private fun createAndCacheEngine(context: Context, cache: FlutterEngineCache): FlutterEngine {
         val app = context.applicationContext as BettboxApplication
-        // 主 UI engine 使用标准 FlutterEngine，避免 FlutterEngineGroup 的 primary engine
-        // 在 Activity 销毁后残留、TextInputPlugin 的 InputConnection 状态错乱导致键盘弹出崩溃。
-        val engine = FlutterEngine(app)
-        engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
-        GeneratedPluginRegistrant.registerWith(engine)
-        TokenVault(app).register(engine.dartExecutor.binaryMessenger)
-        ExpiryPlugin(engine.dartExecutor.binaryMessenger).register()
-        cache.put(MAIN_ENGINE_ID, engine)
-        GlobalState.flutterEngine = engine
-        VpnPlugin.attach()
-        return engine
+        val options = FlutterEngineGroup.Options(app).apply {
+            dartEntrypoint = DartExecutor.DartEntrypoint.createDefault()
+        }
+        BettboxApplication.bootLog(context, "createAndCacheEngine begin")
+        return app.engineGroup.createAndRunEngine(options).apply {
+            BettboxApplication.bootLog(context, "engine created")
+            GeneratedPluginRegistrant.registerWith(this)
+            TokenVault(app).register(dartExecutor.binaryMessenger)
+            ExpiryPlugin(dartExecutor.binaryMessenger).register()
+            cache.put(MAIN_ENGINE_ID, this)
+            GlobalState.flutterEngine = this
+            VpnPlugin.attach()
+            registerBootLog(this)
+            BettboxApplication.bootLog(context, "engine plugins registered")
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -111,8 +119,21 @@ class MainActivity : FlutterActivity() {
         TokenVault(applicationContext).register(flutterEngine.dartExecutor.binaryMessenger)
         ExpiryPlugin(flutterEngine.dartExecutor.binaryMessenger).register()
         setupHapticsChannel(flutterEngine)
+        registerBootLog(flutterEngine)
 
         GlobalState.flutterEngine = flutterEngine
+    }
+
+    private fun registerBootLog(flutterEngine: FlutterEngine) {
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nexto/bootlog")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "log") {
+                    BettboxApplication.bootLog(applicationContext, call.argument<String>("msg") ?: "")
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
     }
 
     private fun setupHapticsChannel(flutterEngine: FlutterEngine) {
@@ -143,7 +164,7 @@ class MainActivity : FlutterActivity() {
             }
     }
 
-    override fun shouldDestroyEngineWithHost(): Boolean = true
+    override fun shouldDestroyEngineWithHost(): Boolean = false
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
@@ -169,13 +190,6 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
-        // engine 随宿主销毁，必须同步清掉缓存，避免下次启动拿到已销毁的 engine。
-        if (isFinishing) {
-            FlutterEngineCache.getInstance().remove(MAIN_ENGINE_ID)
-            if (GlobalState.flutterEngine === flutterEngine) {
-                GlobalState.flutterEngine = null
-            }
-        }
         super.onDestroy()
     }
 }

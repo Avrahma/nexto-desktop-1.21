@@ -14,7 +14,16 @@ import 'common/common.dart';
 import 'common/external_control.dart';
 import 'models/models.dart';
 
+const _bootLogChannel = MethodChannel('nexto/bootlog');
+
+void _bootLog(String msg) {
+  try {
+    _bootLogChannel.invokeMethod('log', {'msg': msg});
+  } catch (_) {}
+}
+
 Future<void> main(List<String> args) async {
+  _bootLog('dart main() start');
   // 上次崩溃记录（原生未捕获异常 / Dart 启动异常）：本次先展示，便于反馈。
   for (final name in const ['nexto_native_crash.txt', 'nexto_crash.txt']) {
     final file = File('${Directory.systemTemp.path}/$name');
@@ -49,8 +58,10 @@ Future<void> main(List<String> args) async {
 }
 
 Future<void> _bootstrap(List<String> args) async {
+  _bootLog('_bootstrap start');
   globalState.isService = false;
   WidgetsFlutterBinding.ensureInitialized();
+  _bootLog('binding initialized');
 
   if (system.isDesktop &&
       (args.contains('--exit') || args.contains('--restart'))) {
@@ -74,13 +85,16 @@ Future<void> _bootstrap(List<String> args) async {
   PaintingBinding.instance.imageCache.maximumSizeBytes = 50 * 1024 * 1024;
 
   final version = await system.version;
+  _bootLog('version=$version, initApp/preload begin');
   await Future.wait([
     globalState.initApp(version),
     clashCore.preload(),
     loadBundledRouteIcons(),
   ]);
+  _bootLog('initApp/preload done');
 
   await _runApp();
+  _bootLog('_runApp done');
 }
 
 Future<void> _sendControlCommand(String command) async {
