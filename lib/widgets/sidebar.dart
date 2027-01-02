@@ -1184,10 +1184,9 @@ class _SidebarFlyoutState extends ConsumerState<_SidebarFlyout>
     final entries = ref.watch(
       appSettingProvider.select((state) => state.sidebarFlyoutEntries),
     );
-    // 未登录状态下侧边栏设置弹层不展示「关于」入口
-    final visibleEntries = AppAuth.instance.loggedIn
-        ? entries
-        : entries.where((entry) => entry != SidebarFlyoutEntry.about).toList();
+    // 侧边栏设置弹层始终不展示「关于」入口（登录/未登录均隐藏）
+    final visibleEntries =
+        entries.where((entry) => entry != SidebarFlyoutEntry.about).toList();
     final shortcuts = getToolsShortcuts(moreItems, visibleEntries);
     return ListenableBuilder(
       listenable: AppAuth.instance,

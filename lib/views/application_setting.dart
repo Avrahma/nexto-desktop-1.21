@@ -460,7 +460,8 @@ class _SidebarFlyoutDialogState extends State<_SidebarFlyoutDialog> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final entry in SidebarFlyoutEntry.supportedValues)
+              for (final entry in SidebarFlyoutEntry.supportedValues
+                  .where((entry) => entry != SidebarFlyoutEntry.about))
                 FilterChip(
                   selected: _entries.contains(entry),
                   showCheckmark: false,
