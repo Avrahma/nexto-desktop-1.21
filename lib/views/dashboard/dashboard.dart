@@ -44,6 +44,10 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     }
     // 续费/购买后账号信息变化时重建首页，让「配置」模块按新套餐状态显示。
     AppAuth.instance.addListener(_onAuthChanged);
+    // 首页标题连点 5 次后弹出配置入口密码框。
+    AppVisibility.instance.configUnlockRequest.addListener(
+      _onConfigUnlockRequest,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _maybeMigrateAndroidLayout();
       // 桌面端：按 1.19.74 的首页排布重排（V7~V10，均幂等）
@@ -57,6 +61,14 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
 
   void _onAuthChanged() {
     if (mounted) setState(() {});
+  }
+
+  void _onConfigUnlockRequest() {
+    if (!mounted) return;
+    showDialog<bool>(
+      context: context,
+      builder: (_) => const _ConfigPasswordDialog(),
+    );
   }
 
   static const String _kDesktopLayoutV7 = 'app_dashboard_layout_desktop_v7';
@@ -282,6 +294,9 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
   @override
   void dispose() {
     AppAuth.instance.removeListener(_onAuthChanged);
+    AppVisibility.instance.configUnlockRequest.removeListener(
+      _onConfigUnlockRequest,
+    );
     if (globalState.focusDashboardStartSwitch == _requestStartSwitchFocus) {
       globalState.focusDashboardStartSwitch = null;
     }
@@ -939,6 +954,73 @@ class _DashboardTitleDialogState extends State<_DashboardTitleDialog> {
               border: const OutlineInputBorder(),
             ),
             onChanged: _validate,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ConfigPasswordDialog extends StatefulWidget {
+  const _ConfigPasswordDialog();
+
+  @override
+  State<_ConfigPasswordDialog> createState() => _ConfigPasswordDialogState();
+}
+
+class _ConfigPasswordDialogState extends State<_ConfigPasswordDialog> {
+  final _controller = TextEditingController();
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (AppVisibility.instance.unlockNavProfile(_controller.text)) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() {
+      _errorText = '密码错误';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CommonDialog(
+      title: appLocalizations.password,
+      actions: [
+        TextButton(
+          onPressed: () {
+            Navigator.of(context).pop(false);
+          },
+          child: Text(appLocalizations.cancel),
+        ),
+        TextButton(
+          onPressed: _submit,
+          child: Text(appLocalizations.confirm),
+        ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8.0),
+        child: TvTextField(
+          builder: (tv) => TextField(
+            focusNode: tv.focusNode,
+            readOnly: tv.readOnly,
+            showCursor: tv.showCursor,
+            controller: _controller,
+            autofocus: true,
+            obscureText: true,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              hintText: appLocalizations.password,
+              errorText: _errorText,
+              border: const OutlineInputBorder(),
+            ),
+            onSubmitted: (_) => _submit(),
           ),
         ),
       ),

@@ -32,7 +32,12 @@ const moreDuration = Duration(milliseconds: 100);
 const animateDuration = Duration(milliseconds: 100);
 const midDuration = Duration(milliseconds: 200);
 const commonDuration = Duration(milliseconds: 300);
-const defaultUpdateDuration = Duration(days: 1);
+const defaultUpdateDuration = Duration(hours: 12);
+
+/// 配置自动更新的统一间隔（三端一致）。
+///
+/// 单个配置里保存的间隔小于该值时，按该值执行，避免出现 1 分钟级的高频刷新。
+const profileAutoUpdateInterval = Duration(hours: 12);
 const mmdbFileName = 'geoip.metadb';
 const asnFileName = 'ASN.mmdb';
 const geoSiteFileName = 'GeoSite.dat';

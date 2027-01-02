@@ -7,7 +7,7 @@ on:
       - 'v*'
 
 env:
-  APP_VER: 1.21.22
+  APP_VER: 1.21.23
 
 jobs:
   windows:

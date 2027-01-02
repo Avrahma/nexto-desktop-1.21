@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:bett_box/common/app_api.dart';
 import 'package:bett_box/common/preferences.dart';
-import 'package:bett_box/enum/enum.dart';
 import 'package:flutter/foundation.dart';
 
 /// 界面元素的可见性控制：
-/// 1. 底部导航「配置」入口对所有用户默认隐藏，首页标题连续点击 3 次临时显示，
-///    显示后 5 秒无操作自动隐藏；首页模块中的「配置」卡片仅按套餐状态决定（已购用户不隐藏）；
+/// 1. 底部导航「配置」入口对所有用户默认隐藏，首页标题连续点击 5 次后弹出密码框，
+///    密码校验通过才显示；显示后再次连续点击标题 3 次隐藏；
+///    首页模块中的「配置」卡片仅按套餐状态决定（已购用户不隐藏）；
 /// 2. 活跃连接、内存信息默认隐藏，由用户在设置中自由开关；
 /// 3. 登录页的服务器地址入口默认隐藏，连续点击站点名 3 次可切换显示/隐藏；
 /// 4.「配置」页的「添加配置」按钮默认隐藏，连续点击标题 3 次可切换显示/隐藏，
@@ -37,7 +37,12 @@ class AppVisibility extends ChangeNotifier {
   DateTime? _profilesTapLast;
   Timer? _addProfileHideTimer;
   bool _navProfileVisible = false;
-  Timer? _navProfileHideTimer;
+
+  /// 配置入口解锁密码。
+  static const String configPassword = '12345';
+
+  /// 首页标题连点 5 次后自增，UI 层监听该值弹出密码输入框。
+  final ValueNotifier<int> configUnlockRequest = ValueNotifier<int>(0);
 
   bool get showAdvancedStats => _showAdvancedStats;
 
@@ -93,7 +98,9 @@ class AppVisibility extends ChangeNotifier {
     }
   }
 
-  /// 首页标题连续点击 3 次：临时显示底部导航「配置」入口，5 秒无操作自动隐藏。
+  /// 首页标题点击：
+  /// - 配置入口隐藏时，连续点击 5 次请求输入密码，校验通过后显示入口；
+  /// - 配置入口显示时，连续点击 3 次隐藏入口。
   /// 已购与未购用户均默认隐藏，不做持久化。
   void tapDashboardTitle() {
     final now = DateTime.now();
@@ -103,53 +110,34 @@ class AppVisibility extends ChangeNotifier {
         ? _profileTapCount + 1
         : 1;
     _profileLastTap = now;
-    if (_profileTapCount >= 3) {
-      _profileTapCount = 0;
-      _profileLastTap = null;
-      _setNavProfileVisible(true);
+    if (_navProfileVisible) {
+      if (_profileTapCount >= 3) {
+        _profileTapCount = 0;
+        _profileLastTap = null;
+        _setNavProfileVisible(false);
+      }
       return;
     }
-    if (_navProfileVisible) {
-      _restartNavProfileHideTimer();
+    if (_profileTapCount >= 5) {
+      _profileTapCount = 0;
+      _profileLastTap = null;
+      configUnlockRequest.value++;
     }
+  }
+
+  /// 校验配置入口密码，通过后显示底部导航「配置」入口。
+  bool unlockNavProfile(String input) {
+    if (input != configPassword) {
+      return false;
+    }
+    _setNavProfileVisible(true);
+    return true;
   }
 
   void _setNavProfileVisible(bool value) {
-    _navProfileHideTimer?.cancel();
-    _navProfileHideTimer = null;
     if (_navProfileVisible != value) {
       _navProfileVisible = value;
       notifyListeners();
-    }
-    if (value) {
-      _restartNavProfileHideTimer();
-    }
-  }
-
-  void _restartNavProfileHideTimer() {
-    _navProfileHideTimer?.cancel();
-    _navProfileHideTimer = Timer(const Duration(seconds: 5), () {
-      _navProfileHideTimer = null;
-      if (!_navProfileVisible) {
-        return;
-      }
-      _navProfileVisible = false;
-      notifyListeners();
-    });
-  }
-
-  /// 页面切换回调（controller.toPage 时调用）。
-  /// 进入「配置」页时暂停 5 秒自动隐藏：正在使用时把入口从底部导航里抽掉，
-  /// 会让当前页被 PageView 移除，安卓上会直接卡死；
-  /// 离开「配置」页后再重新计时，入口最终仍会自动隐藏。
-  void onPageChanged(PageLabel label) {
-    if (label == PageLabel.profiles) {
-      _navProfileHideTimer?.cancel();
-      _navProfileHideTimer = null;
-      return;
-    }
-    if (_navProfileVisible) {
-      _restartNavProfileHideTimer();
     }
   }
 
