@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:bett_box/common/app_api.dart';
 import 'package:bett_box/common/app_visibility.dart';
 import 'package:bett_box/common/common.dart';
 import 'package:bett_box/enum/enum.dart';
@@ -1183,14 +1184,21 @@ class _SidebarFlyoutState extends ConsumerState<_SidebarFlyout>
     final entries = ref.watch(
       appSettingProvider.select((state) => state.sidebarFlyoutEntries),
     );
-    final shortcuts = getToolsShortcuts(moreItems, entries);
-    return OverlayPortal(
-      controller: _portalController,
-      overlayChildBuilder: (context) => _buildPanel(context, shortcuts),
-      child: MouseRegion(
-        onEnter: (_) => _handleEnter(),
-        onExit: (_) => _handleExit(),
-        child: Listener(onPointerDown: (_) => _hide(), child: widget.child),
+    // 未登录状态下侧边栏设置弹层不展示「关于」入口
+    final visibleEntries = AppAuth.instance.loggedIn
+        ? entries
+        : entries.where((entry) => entry != SidebarFlyoutEntry.about).toList();
+    final shortcuts = getToolsShortcuts(moreItems, visibleEntries);
+    return ListenableBuilder(
+      listenable: AppAuth.instance,
+      builder: (context, _) => OverlayPortal(
+        controller: _portalController,
+        overlayChildBuilder: (context) => _buildPanel(context, shortcuts),
+        child: MouseRegion(
+          onEnter: (_) => _handleEnter(),
+          onExit: (_) => _handleExit(),
+          child: Listener(onPointerDown: (_) => _hide(), child: widget.child),
+        ),
       ),
     );
   }

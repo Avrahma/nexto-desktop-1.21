@@ -9,6 +9,7 @@ import '../../common/app_launch_gate.dart';
 import '../../common/app_subscription_importer.dart';
 import 'forgot_password.dart';
 import 'register.dart';
+
 import 'package:bett_box/state.dart';
 
 /// 机场账号登录页，作为应用首屏。
@@ -606,7 +607,9 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         const Spacer(),
                         TextButton.icon(
-                          onPressed: probing ? null : () => unawaited(runProbe()),
+                          onPressed: probing
+                              ? null
+                              : () => unawaited(runProbe()),
                           style: TextButton.styleFrom(
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                             minimumSize: const Size(0, 32),
@@ -634,7 +637,10 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     const SizedBox(height: 4),
                     for (var i = 0; i < bases.length; i++)
-                      hostTile(bases[i], tags[i < tags.length ? i : tags.length - 1]),
+                      hostTile(
+                        bases[i],
+                        tags[i < tags.length ? i : tags.length - 1],
+                      ),
                     const SizedBox(height: 6),
                     TextField(
                       controller: custom,
@@ -659,10 +665,7 @@ class _LoginPageState extends State<LoginPage> {
                           setDialogState(() => makeDefault = value),
                       contentPadding: EdgeInsets.zero,
                       dense: true,
-                      title: Text(
-                        '锁定该域名',
-                        style: theme.textTheme.bodyMedium,
-                      ),
+                      title: Text('锁定该域名', style: theme.textTheme.bodyMedium),
                       subtitle: Text(
                         makeDefault
                             ? '登录与下发配置固定走此入口，不再自动跳转'
@@ -698,8 +701,9 @@ class _LoginPageState extends State<LoginPage> {
                 FilledButton(
                   onPressed: () {
                     final customText = custom.text.trim();
-                    final target =
-                        customText.isNotEmpty ? customText : selected;
+                    final target = customText.isNotEmpty
+                        ? customText
+                        : selected;
                     Navigator.of(dialogContext).pop();
                     unawaited(applyBase(target));
                   },
@@ -718,9 +722,8 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => _error = null);
     final email = await Navigator.of(context).push<String>(
       MaterialPageRoute(
-        builder: (_) => ForgotPasswordPage(
-          initialEmail: _accountController.text.trim(),
-        ),
+        builder: (_) =>
+            ForgotPasswordPage(initialEmail: _accountController.text.trim()),
       ),
     );
     if (!mounted) {
@@ -736,9 +739,8 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _openRegister() async {
     setState(() => _error = null);
-    await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const RegisterPage()),
-    );
+    await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => const RegisterPage()));
     if (!mounted) {
       return;
     }
@@ -834,9 +836,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      hasError
-                          ? '配置下发失败'
-                          : (loggedIn ? '正在下发账号配置' : '正在登录'),
+                      hasError ? '配置下发失败' : (loggedIn ? '正在下发账号配置' : '正在登录'),
                       textAlign: TextAlign.center,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
@@ -890,8 +890,9 @@ class _LoginPageState extends State<LoginPage> {
                       if (_needNetworkHint(error)) _buildNetworkHint(context),
                       const SizedBox(height: 16),
                       FilledButton(
-                        onPressed:
-                            AppLaunchGate.retry == null ? null : _retryInstall,
+                        onPressed: AppLaunchGate.retry == null
+                            ? null
+                            : _retryInstall,
                         child: const Text('重试'),
                       ),
                       const SizedBox(height: 8),
@@ -930,9 +931,10 @@ class _LoginPageState extends State<LoginPage> {
     AppSubscriptionImporter.stage.value = '正在检测入口…';
     List<AppProbeResult> probes = const [];
     try {
-      probes = await AppAuth.instance
-          .probeAll()
-          .timeout(const Duration(seconds: 6), onTimeout: () => const []);
+      probes = await AppAuth.instance.probeAll().timeout(
+        const Duration(seconds: 6),
+        onTimeout: () => const [],
+      );
     } catch (_) {
       probes = const [];
     }
@@ -950,8 +952,12 @@ class _LoginPageState extends State<LoginPage> {
     final selected = await showDialog<AppProbeResult>(
       context: context,
       builder: (dialogContext) {
-        String? picked =
-            probes.firstWhere((item) => item.base == current, orElse: () => probes.first).base;
+        String? picked = probes
+            .firstWhere(
+              (item) => item.base == current,
+              orElse: () => probes.first,
+            )
+            .base;
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) => AlertDialog(
             title: const Text('切换入口'),
@@ -994,9 +1000,9 @@ class _LoginPageState extends State<LoginPage> {
               FilledButton(
                 onPressed: picked == null
                     ? null
-                    : () => Navigator.of(dialogContext).pop(
-                          probes.firstWhere((item) => item.base == picked),
-                        ),
+                    : () => Navigator.of(
+                        dialogContext,
+                      ).pop(probes.firstWhere((item) => item.base == picked)),
                 child: const Text('切换并重试'),
               ),
             ],
@@ -1097,205 +1103,232 @@ class _LoginPageState extends State<LoginPage> {
         : (AppAuth.instance.account?.siteName ?? '账户登录');
 
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: AppVisibility.instance.tapLoginTitle,
-                    child: Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '让每一次连接都简单、稳定',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-                  TextField(
-                    controller: _accountController,
-                    enabled: !_loading,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.email],
-                    decoration: const InputDecoration(
-                      labelText: '账号',
-                      hintText: '邮箱或用户名',
-                      prefixIcon: Icon(Icons.person_outline),
-                      border: OutlineInputBorder(),
-                    ),
-                    onSubmitted: (_) => _passwordFocus.requestFocus(),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _passwordController,
-                    focusNode: _passwordFocus,
-                    enabled: !_loading,
-                    obscureText: _obscure,
-                    textInputAction: TextInputAction.done,
-                    autofillHints: const [AutofillHints.password],
-                    decoration: InputDecoration(
-                      labelText: '密码',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      border: const OutlineInputBorder(),
-                      suffixIcon: IconButton(
-                        onPressed: () => setState(() => _obscure = !_obscure),
-                        icon: Icon(
-                          _obscure
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
-                        ),
-                      ),
-                    ),
-                    onSubmitted: (_) => unawaited(_submit()),
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.error_outline,
-                            size: 18,
-                            color: colorScheme.onErrorContainer,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              // 免责声明相关提示可点击，重新弹出声明。
-                              onTap: (_error?.contains('免责声明') ?? false)
-                                  ? () => unawaited(_showDisclaimer())
-                                  : null,
-                              child: Text(
-                                _error!,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: colorScheme.onErrorContainer,
-                                  decoration:
-                                      (_error?.contains('免责声明') ?? false)
-                                      ? TextDecoration.underline
-                                      : null,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (_needNetworkHint(_error)) _buildNetworkHint(context),
-                    if (_needNetworkHint(_error) && _lockLeft <= 0)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          onPressed: _switchingEntry ? null : _switchEntry,
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            minimumSize: const Size(0, 34),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          icon: const Icon(Icons.swap_horiz, size: 16),
-                          label: const Text('切换入口'),
-                        ),
-                      ),
-                  ],
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: (_loading || _lockLeft > 0)
-                          ? null
-                          : () => unawaited(_openForgotPassword()),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        minimumSize: const Size(0, 32),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: const Text('忘记密码？'),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    height: 48,
-                    child: FilledButton(
-                      onPressed: (_loading || _lockLeft > 0)
-                          ? null
-                          : () => unawaited(_submit()),
-                      child: _loading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(
-                              _lockLeft > 0 ? '$_lockText后重试' : '登录',
-                            ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 32,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: AppVisibility.instance.tapLoginTitle,
+                        child: Text(
+                          title,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
                       Text(
-                        '还没有账号？',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: _loading
-                            ? null
-                            : () => unawaited(_openRegister()),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          minimumSize: const Size(0, 34),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: const Text('注册新账号'),
-                      ),
-                    ],
-                  ),
-                  if (AppVisibility.instance.serverAddressVisible) ...[
-                    const SizedBox(height: 6),
-                    TextButton(
-                      onPressed: _loading
-                          ? null
-                          : () => unawaited(_editServer()),
-                      child: Text(
-                        '服务器：${AppAuth.instance.baseUrl}',
+                        '让每一次连接都简单、稳定',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
                       ),
-                    ),
-                  ],
-                ],
+                      const SizedBox(height: 28),
+                      TextField(
+                        controller: _accountController,
+                        enabled: !_loading,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.email],
+                        decoration: const InputDecoration(
+                          labelText: '账号',
+                          hintText: '邮箱或用户名',
+                          prefixIcon: Icon(Icons.person_outline),
+                          border: OutlineInputBorder(),
+                        ),
+                        onSubmitted: (_) => _passwordFocus.requestFocus(),
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _passwordController,
+                        focusNode: _passwordFocus,
+                        enabled: !_loading,
+                        obscureText: _obscure,
+                        textInputAction: TextInputAction.done,
+                        autofillHints: const [AutofillHints.password],
+                        decoration: InputDecoration(
+                          labelText: '密码',
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          border: const OutlineInputBorder(),
+                          suffixIcon: IconButton(
+                            onPressed: () =>
+                                setState(() => _obscure = !_obscure),
+                            icon: Icon(
+                              _obscure
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                            ),
+                          ),
+                        ),
+                        onSubmitted: (_) => unawaited(_submit()),
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colorScheme.errorContainer,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.error_outline,
+                                size: 18,
+                                color: colorScheme.onErrorContainer,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  // 免责声明相关提示可点击，重新弹出声明。
+                                  onTap: (_error?.contains('免责声明') ?? false)
+                                      ? () => unawaited(_showDisclaimer())
+                                      : null,
+                                  child: Text(
+                                    _error!,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: colorScheme.onErrorContainer,
+                                      decoration:
+                                          (_error?.contains('免责声明') ?? false)
+                                          ? TextDecoration.underline
+                                          : null,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (_needNetworkHint(_error))
+                          _buildNetworkHint(context),
+                        if (_needNetworkHint(_error) && _lockLeft <= 0)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: _switchingEntry ? null : _switchEntry,
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                minimumSize: const Size(0, 34),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              icon: const Icon(Icons.swap_horiz, size: 16),
+                              label: const Text('切换入口'),
+                            ),
+                          ),
+                      ],
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: (_loading || _lockLeft > 0)
+                              ? null
+                              : () => unawaited(_openForgotPassword()),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            minimumSize: const Size(0, 32),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text('忘记密码？'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 48,
+                        child: FilledButton(
+                          onPressed: (_loading || _lockLeft > 0)
+                              ? null
+                              : () => unawaited(_submit()),
+                          child: _loading
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Text(_lockLeft > 0 ? '$_lockText后重试' : '登录'),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            '还没有账号？',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _loading
+                                ? null
+                                : () => unawaited(_openRegister()),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                              minimumSize: const Size(0, 34),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: const Text('注册新账号'),
+                          ),
+                        ],
+                      ),
+                      if (AppVisibility.instance.serverAddressVisible) ...[
+                        const SizedBox(height: 6),
+                        TextButton(
+                          onPressed: _loading
+                              ? null
+                              : () => unawaited(_editServer()),
+                          child: Text(
+                            '服务器：${AppAuth.instance.baseUrl}',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
-        ),
+          Positioned(
+            right: 12,
+            bottom: 8,
+            child: IgnorePointer(
+              child: Text(
+                'v${globalState.packageInfo.version}',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 10,
+                  height: 1.2,
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.55),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
